@@ -1,5 +1,5 @@
 import * as d3 from 'd3';
-import type { ComponentType, JSXElement } from '../../jsx';
+import type { Bounds, ComponentType, JSXElement } from '../../jsx';
 import {
   Defs,
   Ellipse,
@@ -182,8 +182,8 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
   ) => {
     const { x, y } = getLayoutPoint(node);
     const centerX = x + offsets.x;
-    const top = y + offsets.y;
-    const centerY = top + bounds.height / 2;
+    const centerY = y + offsets.y;
+    const top = centerY - bounds.height / 2;
     return {
       centerX,
       centerY,
@@ -229,38 +229,29 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
         };
   };
 
-  // 内置工具方法：计算各层节点边界
-  const computeLevelBounds = (rootNode: d3.HierarchyNode<any>) => {
-    let maxWidth = 0,
-      maxHeight = 0;
-    const levelBounds = new Map<number, any>();
-    const sampleDatumByLevel = new Map<number, any>();
-
-    // 记录每个深度遇到的首个节点，用于计算该层的尺寸
+  // 逐节点测量：背景保留自身尺寸，层间距只使用该层沿布局方向的最大尺寸。
+  const computeNodeBounds = (rootNode: d3.HierarchyNode<any>) => {
+    const nodeBounds = new Map<d3.HierarchyNode<any>, Bounds>();
+    const levelSizes: number[] = [];
     rootNode.each((node) => {
-      if (!sampleDatumByLevel.has(node.depth)) {
-        sampleDatumByLevel.set(node.depth, node.data);
-      }
-    });
-
-    for (let level = 0; level < rootNode.height + 1; level++) {
-      const ItemComponent = getItemComponent(Items, level);
-      const sampleDatum = sampleDatumByLevel.get(level) ?? {};
-      const indexes = sampleDatum._originalIndex ?? Array(level + 1).fill(0);
+      const ItemComponent = getItemComponent(Items, node.depth);
       const bounds = getElementBounds(
         <ItemComponent
-          indexes={indexes}
+          indexes={node.data._originalIndex}
           data={data}
-          datum={sampleDatum}
+          datum={node.data}
           positionH="center"
+          uniformHeight={false}
         />,
       );
-      levelBounds.set(level, bounds);
-      maxWidth = Math.max(maxWidth, bounds.width);
-      maxHeight = Math.max(maxHeight, bounds.height);
-    }
+      nodeBounds.set(node, bounds);
+      levelSizes[node.depth] = Math.max(
+        levelSizes[node.depth] || 0,
+        isHorizontal ? bounds.width : bounds.height,
+      );
+    });
 
-    return { levelBounds, maxWidth, maxHeight };
+    return { nodeBounds, levelSizes };
   };
 
   const getNodeColorIndexes = (nodeData: any, depth: number) => {
@@ -287,7 +278,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
   // 内置工具方法：渲染单个节点
   const renderNode = (
     node: any,
-    levelBounds: Map<number, any>,
+    nodeBounds: Map<d3.HierarchyNode<any>, Bounds>,
     btnBounds: any,
     offsets: { x: number; y: number },
     gradientDefs: JSXElement[],
@@ -296,7 +287,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
     const { depth, data: nodeData, parent } = node;
     const indexes = nodeData._originalIndex;
     const NodeComponent = getItemComponent(Items, depth);
-    const bounds = levelBounds.get(depth)!;
+    const bounds = nodeBounds.get(node)!;
     const nodeRect = getNodeRect(node, bounds, offsets);
     const nodeX = nodeRect.left;
     const nodeY = nodeRect.top;
@@ -327,6 +318,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
         y={nodeY}
         positionH="center"
         themeColors={nodeThemeColors}
+        uniformHeight={false}
       />,
     );
 
@@ -346,7 +338,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
 
     // 父子连线
     if (parent) {
-      const parentBounds = levelBounds.get(parent.depth)!;
+      const parentBounds = nodeBounds.get(parent)!;
       const parentRect = getNodeRect(parent, parentBounds, offsets);
 
       // 计算父节点的子节点数量和当前节点在兄弟中的索引
@@ -589,6 +581,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
   // 内置工具方法：渲染兄弟节点间按钮
   const renderSiblingBtns = (
     nodes: any[],
+    nodeBounds: Map<d3.HierarchyNode<any>, Bounds>,
     btnBounds: any,
     offsets: { x: number; y: number },
   ) => {
@@ -617,18 +610,25 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
       if (sorted.length === 0) return;
 
       for (let i = 0; i < sorted.length - 1; i++) {
-        const current = getLayoutPoint(sorted[i]);
-        const next = getLayoutPoint(sorted[i + 1]);
+        const current = getNodeRect(
+          sorted[i],
+          nodeBounds.get(sorted[i])!,
+          offsets,
+        );
+        const next = getNodeRect(
+          sorted[i + 1],
+          nodeBounds.get(sorted[i + 1])!,
+          offsets,
+        );
         const parentIndexes = sorted[i].data._originalIndex.slice(0, -1);
         const insertIndex = sorted[i].data._originalIndex.at(-1)! + 1;
 
         if (isHorizontal) {
           const btnX =
-            current.x +
-            offsets.x +
-            (mainSign > 0 ? -btnBounds.width - 5 : btnBounds.width + 5);
-          const btnY =
-            (current.y + next.y) / 2 + offsets.y - btnBounds.height / 2;
+            mainSign > 0
+              ? current.left - btnBounds.width - 5
+              : current.right + 5;
+          const btnY = (current.bottom + next.top - btnBounds.height) / 2;
           btns.push(
             <BtnAdd
               indexes={[...parentIndexes, insertIndex]}
@@ -637,9 +637,9 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
             />,
           );
         } else {
-          const siblingY = current.y + offsets.y - btnBounds.height - 5;
-          const btnX =
-            (current.x + next.x) / 2 + offsets.x - btnBounds.width / 2;
+          const siblingY =
+            Math.min(current.top, next.top) - btnBounds.height - 5;
+          const btnX = (current.right + next.left - btnBounds.width) / 2;
           btns.push(
             <BtnAdd
               indexes={[...parentIndexes, insertIndex]}
@@ -685,24 +685,43 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
   // 构建和布局
   const hierarchyData = buildHierarchyData(items);
   const root = d3.hierarchy(hierarchyData);
-  const { levelBounds, maxWidth, maxHeight } = computeLevelBounds(root);
+  const { nodeBounds, levelSizes } = computeNodeBounds(root);
+  const levelCenters = [0];
+  for (let depth = 1; depth < levelSizes.length; depth++) {
+    levelCenters[depth] =
+      levelCenters[depth - 1] +
+      levelSizes[depth - 1] / 2 +
+      levelGap +
+      levelSizes[depth] / 2;
+  }
 
   const treeLayout = d3
     .tree<any>()
-    .nodeSize(
-      isHorizontal
-        ? [maxHeight + nodeGap, maxWidth + levelGap]
-        : [maxWidth + nodeGap, maxHeight + levelGap],
-    )
-    .separation(() => 1);
+    .nodeSize([1, 1])
+    .separation((a, b) => {
+      const aBounds = nodeBounds.get(a)!;
+      const bBounds = nodeBounds.get(b)!;
+      return (
+        (isHorizontal
+          ? aBounds.height + bBounds.height
+          : aBounds.width + bBounds.width) /
+          2 +
+        nodeGap
+      );
+    });
   const nodes = treeLayout(root).descendants();
+  nodes.forEach((node) => {
+    node.y = levelCenters[node.depth];
+  });
 
   // 计算偏移量
-  const layoutPoints = nodes.map((d) => getLayoutPoint(d));
-  const minX = Math.min(...layoutPoints.map((d) => d.x));
-  const minY = Math.min(...layoutPoints.map((d) => d.y));
+  const nodeRects = nodes.map((node) =>
+    getNodeRect(node, nodeBounds.get(node)!, { x: 0, y: 0 }),
+  );
+  const minX = Math.min(...nodeRects.map((rect) => rect.left));
+  const minY = Math.min(...nodeRects.map((rect) => rect.top));
   const offsets = {
-    x: Math.max(0, -minX + maxWidth / 2),
+    x: Math.max(0, -minX),
     y: Math.max(0, -minY + btnBounds.height + 10),
   };
 
@@ -723,7 +742,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
   nodes.forEach((node) => {
     const { items, btns, deco } = renderNode(
       node,
-      levelBounds,
+      nodeBounds,
       btnBounds,
       offsets,
       gradientDefs,
@@ -734,7 +753,7 @@ export const HierarchyTree: ComponentType<HierarchyTreeProps> = (props) => {
     decoElements.push(...deco);
   });
 
-  btnElements.push(...renderSiblingBtns(nodes, btnBounds, offsets));
+  btnElements.push(...renderSiblingBtns(nodes, nodeBounds, btnBounds, offsets));
 
   return (
     <FlexLayout

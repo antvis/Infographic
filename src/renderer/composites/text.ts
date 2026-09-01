@@ -8,6 +8,7 @@ import {
   getAttributes,
   getDatumByIndexes,
   getItemIndexes,
+  getItemTextAttributes,
   setAttributes,
 } from '../../utils';
 import { parseDynamicAttributes } from '../utils';
@@ -49,15 +50,7 @@ export function renderItemText(
   const indexes = getItemIndexes(node.dataset.indexes || '0');
   const datum = getDatumByIndexes(data, indexes) as ItemDatum | undefined;
   const text = String(get(datum, type, ''));
-  const dataAttrs = datum?.attributes?.[type] as
-    | Record<string, any>
-    | undefined;
-  const attrs = Object.assign(
-    {},
-    themeConfig.base?.text,
-    themeConfig.item?.[type],
-    dataAttrs,
-  );
+  const attrs = getItemTextAttributes(type, datum, themeConfig);
 
   const staticAttrs = parseDynamicAttributes(textShape, attrs);
   return renderText(node, node.textContent || text, staticAttrs);

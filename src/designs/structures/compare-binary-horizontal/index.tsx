@@ -60,10 +60,38 @@ export const CompareBinaryHorizontal: ComponentType<
 
   const colors = getThemeColors(options.themeConfig);
 
-  const itemBounds = getElementBounds(
-    <Item indexes={[0, 0]} data={data} datum={leftChildren[0] || {}} />,
-  );
   const btnBounds = getElementBounds(<BtnAdd indexes={[0]} />);
+  const leftPositionH = flipped ? 'flipped' : 'normal';
+  const rightPositionH = flipped ? 'normal' : opposite ? 'flipped' : 'normal';
+
+  // 两列分别累加各自卡片的实际高度，不以首项或另一列的高度作为行高。
+  const groups = [leftChildren, rightChildren].map((children, groupIndex) => {
+    const positionH = groupIndex === 0 ? leftPositionH : rightPositionH;
+    let offsetY = 0;
+    const entries = children.map((datum, index) => {
+      const indexes = [groupIndex, index];
+      const bounds = getElementBounds(
+        <Item
+          indexes={indexes}
+          data={data}
+          datum={datum}
+          positionH={positionH}
+          positionV="middle"
+          uniformHeight={false}
+        />,
+      );
+      const y = offsetY;
+      offsetY += bounds.height + gap;
+      return { datum, indexes, bounds, y };
+    });
+    return { entries, positionH, height: Math.max(0, offsetY - gap) };
+  });
+  const allEntries = groups.flatMap(({ entries }) => entries);
+  const itemWidth = allEntries.length
+    ? Math.max(...allEntries.map(({ bounds }) => bounds.width))
+    : getElementBounds(
+        <Item indexes={[0, 0]} data={data} datum={{}} uniformHeight={false} />,
+      ).width;
 
   const Divider = getDividerComponent(dividerType);
   const dividerBounds = Divider
@@ -82,154 +110,73 @@ export const CompareBinaryHorizontal: ComponentType<
   const itemElements: JSXElement[] = [];
   const btnElements: JSXElement[] = [];
   const decorElements: JSXElement[] = [];
-
-  const maxChildren = Math.max(leftChildren.length, rightChildren.length);
-  const itemsHeight =
-    maxChildren > 0 ? maxChildren * (itemBounds.height + gap) - gap : 0;
-
+  const itemsHeight = Math.max(...groups.map(({ height }) => height));
   const btnSpacing = 5;
-  const topOffset =
-    maxChildren > 0 ? gap / 2 + btnBounds.height / 2 : btnBounds.height / 2;
-
+  const topOffset = allEntries.length
+    ? gap / 2 + btnBounds.height / 2
+    : btnBounds.height / 2;
   const leftX = btnBounds.width + btnSpacing;
-
-  // groupGap 现在表示左侧数据项到 divider 左边缘的距离
-  // 总的两组数据项之间的间距 = groupGap + divider宽度 + groupGap
-  const dividerX = leftX + itemBounds.width + groupGap;
+  const dividerX = leftX + itemWidth + groupGap;
   const rightX = dividerX + dividerBounds.width + groupGap;
 
-  const leftPositionH = flipped ? 'flipped' : opposite ? 'normal' : 'normal';
-  const rightPositionH = flipped ? 'normal' : opposite ? 'flipped' : 'normal';
+  groups.forEach(({ entries, positionH }, groupIndex) => {
+    const groupX = groupIndex === 0 ? leftX : rightX;
+    entries.forEach(({ datum, indexes, bounds, y }, index) => {
+      const childY = topOffset + y;
+      itemElements.push(
+        <Item
+          indexes={indexes}
+          datum={datum}
+          data={data}
+          x={groupX}
+          y={childY}
+          positionH={positionH}
+          positionV="middle"
+          uniformHeight={false}
+        />,
+      );
+      btnElements.push(
+        <BtnRemove
+          indexes={indexes}
+          x={
+            groupIndex === 0
+              ? groupX - btnBounds.width - btnSpacing
+              : groupX + bounds.width + btnSpacing
+          }
+          y={childY + (bounds.height - btnBounds.height) / 2}
+        />,
+        <BtnAdd
+          indexes={[groupIndex, index + 1]}
+          x={groupX + (bounds.width - btnBounds.width) / 2}
+          y={childY + bounds.height + gap / 2 - btnBounds.height / 2}
+        />,
+      );
+    });
 
-  leftChildren.forEach((child, index) => {
-    const childY = topOffset + index * (itemBounds.height + gap);
-    const indexes = [0, index];
-
-    itemElements.push(
-      <Item
-        indexes={indexes}
-        datum={child}
-        data={data}
-        x={leftX}
-        y={childY}
-        positionH={leftPositionH}
-        positionV="middle"
-      />,
-    );
-
-    btnElements.push(
-      <BtnRemove
-        indexes={indexes}
-        x={leftX - btnBounds.width - btnSpacing}
-        y={childY + (itemBounds.height - btnBounds.height) / 2}
-      />,
-    );
-
-    if (index < leftChildren.length - 1) {
+    if (entries.length) {
       btnElements.push(
         <BtnAdd
-          indexes={[0, index + 1]}
-          x={leftX + (itemBounds.width - btnBounds.width) / 2}
-          y={childY + itemBounds.height + gap / 2 - btnBounds.height / 2}
+          indexes={[groupIndex, 0]}
+          x={groupX + (entries[0].bounds.width - btnBounds.width) / 2}
+          y={topOffset - gap / 2 - btnBounds.height / 2}
+        />,
+      );
+    } else if (items.length > groupIndex) {
+      btnElements.push(
+        <BtnAdd
+          indexes={[groupIndex, 0]}
+          x={groupX + (itemWidth - btnBounds.width) / 2}
+          y={topOffset - btnBounds.height / 2}
         />,
       );
     }
   });
-
-  if (leftChildren.length > 0) {
-    btnElements.push(
-      <BtnAdd
-        indexes={[0, 0]}
-        x={leftX + (itemBounds.width - btnBounds.width) / 2}
-        y={topOffset - gap / 2 - btnBounds.height / 2}
-      />,
-    );
-    const lastChildY =
-      topOffset + (leftChildren.length - 1) * (itemBounds.height + gap);
-    btnElements.push(
-      <BtnAdd
-        indexes={[0, leftChildren.length]}
-        x={leftX + (itemBounds.width - btnBounds.width) / 2}
-        y={lastChildY + itemBounds.height + gap / 2 - btnBounds.height / 2}
-      />,
-    );
-  } else if (items.length >= 1) {
-    btnElements.push(
-      <BtnAdd
-        indexes={[0, 0]}
-        x={leftX + (itemBounds.width - btnBounds.width) / 2}
-        y={topOffset - btnBounds.height / 2}
-      />,
-    );
-  }
-
-  rightChildren.forEach((child, index) => {
-    const childY = topOffset + index * (itemBounds.height + gap);
-    const indexes = [1, index];
-
-    itemElements.push(
-      <Item
-        indexes={indexes}
-        datum={child}
-        data={data}
-        x={rightX}
-        y={childY}
-        positionH={rightPositionH}
-        positionV="middle"
-      />,
-    );
-
-    btnElements.push(
-      <BtnRemove
-        indexes={indexes}
-        x={rightX + itemBounds.width + btnSpacing}
-        y={childY + (itemBounds.height - btnBounds.height) / 2}
-      />,
-    );
-
-    if (index < rightChildren.length - 1) {
-      btnElements.push(
-        <BtnAdd
-          indexes={[1, index + 1]}
-          x={rightX + (itemBounds.width - btnBounds.width) / 2}
-          y={childY + itemBounds.height + gap / 2 - btnBounds.height / 2}
-        />,
-      );
-    }
-  });
-
-  if (rightChildren.length > 0) {
-    btnElements.push(
-      <BtnAdd
-        indexes={[1, 0]}
-        x={rightX + (itemBounds.width - btnBounds.width) / 2}
-        y={topOffset - gap / 2 - btnBounds.height / 2}
-      />,
-    );
-    const lastChildY =
-      topOffset + (rightChildren.length - 1) * (itemBounds.height + gap);
-    btnElements.push(
-      <BtnAdd
-        indexes={[1, rightChildren.length]}
-        x={rightX + (itemBounds.width - btnBounds.width) / 2}
-        y={lastChildY + itemBounds.height + gap / 2 - btnBounds.height / 2}
-      />,
-    );
-  } else if (items.length >= 2) {
-    btnElements.push(
-      <BtnAdd
-        indexes={[1, 0]}
-        x={rightX + (itemBounds.width - btnBounds.width) / 2}
-        y={topOffset - btnBounds.height / 2}
-      />,
-    );
-  }
 
   if (items.length < 2) {
     btnElements.push(
       <BtnAdd
         indexes={[1]}
-        x={rightX + (itemBounds.width - btnBounds.width) / 2}
+        x={rightX + (itemWidth - btnBounds.width) / 2}
         y={topOffset + (itemsHeight - btnBounds.height) / 2}
       />,
     );

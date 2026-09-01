@@ -111,6 +111,7 @@ describe('parseOptions', () => {
           type: 'rough',
         },
         colorBg: '#fafafa',
+        item: { desc: { 'font-size': 18 } },
       },
       data: { items: [{ value: 1 }, { value: 2 }] },
     });
@@ -141,6 +142,7 @@ describe('parseOptions', () => {
         foo: 'bar',
         user: 'design',
         themeColors: generateColorsSpy.mock.results[0].value,
+        themeConfig: parsed.themeConfig,
       }),
     );
     expect(generateColorsSpy).toHaveBeenCalledWith(

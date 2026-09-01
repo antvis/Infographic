@@ -217,6 +217,7 @@ function parseDesignItem(
         themeColors,
         ...restProps,
         ...userProps,
+        themeConfig,
       });
     },
     options: itemOptions,

@@ -9,12 +9,15 @@ describe('getItemProps', () => {
     const data = { items: [] };
     const datum = {};
     const themeColors = {} as any;
+    const themeConfig = { item: { desc: { 'font-size': 18 } } };
     const props = {
       id: 'item-1',
       indexes: [0, 1],
       data,
       datum,
       themeColors,
+      themeConfig,
+      uniformHeight: false,
       positionH: 'center' as const,
       valueFormatter: (v: number) => `$${v}`,
       extra: true,
@@ -32,6 +35,8 @@ describe('getItemProps', () => {
       data,
       datum,
       themeColors,
+      themeConfig,
+      uniformHeight: false,
       positionH: 'center',
       valueFormatter: props.valueFormatter,
       extra: true,
@@ -45,6 +50,8 @@ describe('getItemProps', () => {
       custom: 'keep',
     });
     expect(restProps).not.toHaveProperty('indexes');
+    expect(restProps).not.toHaveProperty('themeConfig');
+    expect(restProps).not.toHaveProperty('uniformHeight');
   });
 });
 

@@ -21,6 +21,8 @@ export function getItemProps<T extends BaseItemProps>(
     'positionH',
     'positionV',
     'themeColors',
+    'themeConfig',
+    'uniformHeight',
     'valueFormatter',
     ...extKeys,
   ];

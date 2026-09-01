@@ -1,5 +1,5 @@
 import type { ComponentType } from '../../jsx';
-import type { ThemeColors } from '../../themes';
+import type { ThemeColors, ThemeConfig } from '../../themes';
 import type { ParsedData } from '../../types';
 
 export interface BaseItemProps {
@@ -11,6 +11,9 @@ export interface BaseItemProps {
   data: ParsedData;
   datum: ParsedData['items'][number];
   themeColors: ThemeColors;
+  themeConfig?: ThemeConfig;
+  /** 是否统一同组卡片高度；支持逐项布局的结构可设为 false。 */
+  uniformHeight?: boolean;
   positionH?: 'normal' | 'center' | 'flipped';
   positionV?: 'normal' | 'middle' | 'flipped';
   valueFormatter?: (value: number) => string | number;
