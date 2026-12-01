@@ -50,6 +50,40 @@ const exampleFiles = [
 ];
 
 describe('SSR Examples', () => {
+  it.each([
+    [
+      'mindmap',
+      'data\n  root\n    label Root\n    children\n      - label Alpha\n      - label Beta',
+    ],
+    ['nosuchtemplate', 'data\n  a: 1'],
+  ])('rejects the unregistered template %s', async (template, data) => {
+    vi.useFakeTimers();
+    try {
+      const render = renderToString(`infographic ${template}\n\n${data}`);
+      const assertion = expect(render).rejects.toThrow(
+        `Unknown template: "${template}"`,
+      );
+      await Promise.all([assertion, vi.runAllTimersAsync()]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('validates the effective template inherited from the initial options', async () => {
+    const data = { items: [{ label: 'Alpha' }] };
+    const init = { template: 'list-row-simple-horizontal-arow' };
+
+    await expect(renderToString({ data }, init)).rejects.toThrow(
+      'Unknown template: "list-row-simple-horizontal-arow"',
+    );
+    await expect(
+      renderToString(
+        { template: 'list-row-simple-horizontal-arrow', data },
+        init,
+      ),
+    ).resolves.toContain('Alpha');
+  });
+
   for (const file of exampleFiles) {
     it(`should render ${file}`, async () => {
       const input = readFileSync(join(EXAMPLES_DIR, file), 'utf-8');

@@ -1,7 +1,11 @@
+import { getItem, getStructure } from '../designs';
 import { exportToSVG } from '../exporter';
 import type { InfographicOptions } from '../options';
 import { getFontURLs } from '../renderer';
 import { Infographic } from '../runtime';
+import { mergeOptions } from '../runtime/utils';
+import { parseSyntax } from '../syntax';
+import { getTemplate, resolveTemplateKey } from '../templates/registry';
 import { decodeFontFamily } from '../utils';
 import { setupDOM } from './dom-shim';
 
@@ -9,6 +13,25 @@ export async function renderToString(
   options: string | Partial<InfographicOptions>,
   init?: Partial<InfographicOptions>,
 ): Promise<string> {
+  const renderOptions =
+    typeof options === 'string' ? parseSyntax(options).options : options;
+  const { template, design } = mergeOptions(init ?? {}, renderOptions);
+  const templateKey = template
+    ? resolveTemplateKey(template, false)
+    : undefined;
+  if (template && !templateKey) {
+    throw new Error(`Unknown template: "${template}"`);
+  }
+  const templateDesign = templateKey
+    ? getTemplate(templateKey)?.design
+    : undefined;
+  const { structure, item, items } = { ...templateDesign, ...design };
+  validateDesignType('structure', structure, getStructure);
+  validateDesignType('item', item, getItem);
+  items?.forEach((levelItem, index) =>
+    validateDesignType(`items[${index}]`, levelItem, getItem),
+  );
+
   const { document } = setupDOM();
   const container = document.getElementById('container') as HTMLElement;
   let infographic: Infographic | undefined;
@@ -38,7 +61,7 @@ export async function renderToString(
       }, 10000);
     });
 
-    infographic.render(options);
+    infographic.render(renderOptions);
 
     const svg = await Promise.race([renderPromise, timeoutPromise]);
     return injectXMLStylesheet(svg);
@@ -47,6 +70,18 @@ export async function renderToString(
     if (infographic) {
       infographic.destroy();
     }
+  }
+}
+
+function validateDesignType(
+  field: string,
+  option: string | { type: string } | undefined,
+  lookup: (type: string) => unknown,
+) {
+  if (!option) return;
+  const type = typeof option === 'string' ? option : option.type;
+  if (typeof type === 'string' && !lookup(type)) {
+    throw new Error(`Unknown design.${field}: "${type}"`);
   }
 }
 

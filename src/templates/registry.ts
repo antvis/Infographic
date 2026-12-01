@@ -7,9 +7,16 @@ export function registerTemplate(type: string, template: TemplateOptions) {
   TEMPLATE_REGISTRY.set(type, template);
 }
 
-export function resolveTemplateKey(type: string): string | undefined {
+export function resolveTemplateKey(
+  type: string,
+  allowFuzzyMatch = true,
+): string | undefined {
   if (TEMPLATE_REGISTRY.has(type)) return type;
-  return findClosestTemplateKey(type, TEMPLATE_REGISTRY.keys());
+  return findClosestTemplateKey(
+    type,
+    TEMPLATE_REGISTRY.keys(),
+    allowFuzzyMatch,
+  );
 }
 
 export function getTemplate(type: string): TemplateOptions | undefined {
