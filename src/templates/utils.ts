@@ -1,4 +1,4 @@
-function normalizeTemplateKey(type: string): string {
+export function normalizeTemplateKey(type: string): string {
   return type
     .trim()
     .toLowerCase()
@@ -74,7 +74,6 @@ function isBetterMatch(
 export function findClosestTemplateKey(
   type: string,
   keys: Iterable<string>,
-  allowFuzzyMatch = true,
 ): string | undefined {
   const normalizedType = normalizeTemplateKey(type);
   if (!normalizedType) return undefined;
@@ -88,7 +87,6 @@ export function findClosestTemplateKey(
     if (normalizedKey === normalizedType) {
       return key;
     }
-    if (!allowFuzzyMatch) continue;
 
     const distance = getLevenshteinDistance(normalizedType, normalizedKey);
     const prefixLength = getCommonPrefixLength(normalizedType, normalizedKey);

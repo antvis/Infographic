@@ -1,11 +1,10 @@
-import { getItem, getStructure } from '../designs';
 import { exportToSVG } from '../exporter';
 import type { InfographicOptions } from '../options';
 import { getFontURLs } from '../renderer';
 import { Infographic } from '../runtime';
-import { mergeOptions } from '../runtime/utils';
 import { parseSyntax } from '../syntax';
-import { getTemplate, resolveTemplateKey } from '../templates/registry';
+import { resolveTemplateKey } from '../templates/registry';
+import { normalizeTemplateKey } from '../templates/utils';
 import { decodeFontFamily } from '../utils';
 import { setupDOM } from './dom-shim';
 
@@ -15,22 +14,15 @@ export async function renderToString(
 ): Promise<string> {
   const renderOptions =
     typeof options === 'string' ? parseSyntax(options).options : options;
-  const { template, design } = mergeOptions(init ?? {}, renderOptions);
-  const templateKey = template
-    ? resolveTemplateKey(template, false)
-    : undefined;
-  if (template && !templateKey) {
+  const { template } = { template: init?.template, ...renderOptions };
+  const templateKey = template ? resolveTemplateKey(template) : undefined;
+  if (
+    template &&
+    (!templateKey ||
+      normalizeTemplateKey(templateKey) !== normalizeTemplateKey(template))
+  ) {
     throw new Error(`Unknown template: "${template}"`);
   }
-  const templateDesign = templateKey
-    ? getTemplate(templateKey)?.design
-    : undefined;
-  const { structure, item, items } = { ...templateDesign, ...design };
-  validateDesignType('structure', structure, getStructure);
-  validateDesignType('item', item, getItem);
-  items?.forEach((levelItem, index) =>
-    validateDesignType(`items[${index}]`, levelItem, getItem),
-  );
 
   const { document } = setupDOM();
   const container = document.getElementById('container') as HTMLElement;
@@ -45,6 +37,10 @@ export async function renderToString(
     });
 
     const renderPromise = new Promise<string>((resolve, reject) => {
+      infographic!.on('error', (error) => {
+        // Syntax diagnostics are recoverable. Runtime errors prevent rendering.
+        if (error instanceof Error) reject(error);
+      });
       infographic!.on('loaded', async ({ node }) => {
         try {
           const svg = await exportToSVG(node, { embedResources: true });
@@ -61,7 +57,9 @@ export async function renderToString(
       }, 10000);
     });
 
-    infographic.render(renderOptions);
+    infographic.render(
+      templateKey ? { ...renderOptions, template: templateKey } : renderOptions,
+    );
 
     const svg = await Promise.race([renderPromise, timeoutPromise]);
     return injectXMLStylesheet(svg);
@@ -70,18 +68,6 @@ export async function renderToString(
     if (infographic) {
       infographic.destroy();
     }
-  }
-}
-
-function validateDesignType(
-  field: string,
-  option: string | { type: string } | undefined,
-  lookup: (type: string) => unknown,
-) {
-  if (!option) return;
-  const type = typeof option === 'string' ? option : option.type;
-  if (typeof type === 'string' && !lookup(type)) {
-    throw new Error(`Unknown design.${field}: "${type}"`);
   }
 }
 
