@@ -2,6 +2,9 @@ import { exportToSVG } from '../exporter';
 import type { InfographicOptions } from '../options';
 import { getFontURLs } from '../renderer';
 import { Infographic } from '../runtime';
+import { parseSyntax } from '../syntax';
+import { resolveTemplateKey } from '../templates/registry';
+import { normalizeTemplateKey } from '../templates/utils';
 import { decodeFontFamily } from '../utils';
 import { setupDOM } from './dom-shim';
 
@@ -9,6 +12,18 @@ export async function renderToString(
   options: string | Partial<InfographicOptions>,
   init?: Partial<InfographicOptions>,
 ): Promise<string> {
+  const renderOptions =
+    typeof options === 'string' ? parseSyntax(options).options : options;
+  const { template } = { template: init?.template, ...renderOptions };
+  const templateKey = template ? resolveTemplateKey(template) : undefined;
+  if (
+    template &&
+    (!templateKey ||
+      normalizeTemplateKey(templateKey) !== normalizeTemplateKey(template))
+  ) {
+    throw new Error(`Unknown template: "${template}"`);
+  }
+
   const { document } = setupDOM();
   const container = document.getElementById('container') as HTMLElement;
   let infographic: Infographic | undefined;
@@ -22,6 +37,10 @@ export async function renderToString(
     });
 
     const renderPromise = new Promise<string>((resolve, reject) => {
+      infographic!.on('error', (error) => {
+        // Syntax diagnostics are recoverable. Runtime errors prevent rendering.
+        if (error instanceof Error) reject(error);
+      });
       infographic!.on('loaded', async ({ node }) => {
         try {
           const svg = await exportToSVG(node, { embedResources: true });
@@ -38,7 +57,9 @@ export async function renderToString(
       }, 10000);
     });
 
-    infographic.render(options);
+    infographic.render(
+      templateKey ? { ...renderOptions, template: templateKey } : renderOptions,
+    );
 
     const svg = await Promise.race([renderPromise, timeoutPromise]);
     return injectXMLStylesheet(svg);

@@ -1,4 +1,4 @@
-function normalizeTemplateKey(type: string): string {
+export function normalizeTemplateKey(type: string): string {
   return type
     .trim()
     .toLowerCase()
