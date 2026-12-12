@@ -16,9 +16,9 @@ async function getResource(
   config: string | ResourceConfig,
   datum?: ItemDatum,
 ): Promise<Resource | null> {
-  const cfg = parseResourceConfig(config);
-  if (!cfg) return null;
-  cfg.scene ||= scene;
+  const parsedConfig = parseResourceConfig(config);
+  if (!parsedConfig) return null;
+  const cfg = { ...parsedConfig, scene: parsedConfig.scene || scene };
   const { source, data, format, encoding } = cfg;
 
   let resource: Resource | null = null;
