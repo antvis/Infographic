@@ -1,3 +1,20 @@
+import type { DynamicAttributes, ThemeConfig } from '../themes';
+import type { ItemDatum, TextAttributes } from '../types';
+
+/** 与渲染层共用文本样式优先级：全局文本 < 数据项文本主题 < 单项属性。 */
+export function getItemTextAttributes(
+  type: 'label' | 'desc' | 'value',
+  datum: ItemDatum | undefined,
+  themeConfig: ThemeConfig = {},
+): DynamicAttributes<TextAttributes> {
+  return Object.assign(
+    {},
+    themeConfig.base?.text,
+    themeConfig.item?.[type],
+    datum?.attributes?.[type],
+  );
+}
+
 // 常量定义
 const DEFAULT_SEPARATOR = ',';
 

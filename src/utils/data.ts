@@ -1,6 +1,21 @@
 import { get } from 'lodash-es';
 import type { ItemDatum, ParsedData } from '../types';
 
+/** 收集同一深度的节点，保留跨分支的原始索引；顶层深度为 0。 */
+export function getItemsAtDepth(items: ItemDatum[], depth: number) {
+  let nodes = items.map((datum, index) => ({ datum, indexes: [index] }));
+  for (let level = 0; level < depth; level++) {
+    nodes = nodes.flatMap(({ datum, indexes }) => {
+      const children: ItemDatum[] = datum.children || [];
+      return children.map((child, index) => ({
+        datum: child,
+        indexes: [...indexes, index],
+      }));
+    });
+  }
+  return nodes;
+}
+
 /**
  * 根据 indexesKey 获取数据项
  */

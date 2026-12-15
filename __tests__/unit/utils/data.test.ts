@@ -1,8 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import type { ParsedData } from '../../../src/types';
-import { getDatumByIndexes } from '../../../src/utils/data';
+import { getDatumByIndexes, getItemsAtDepth } from '../../../src/utils/data';
 
 describe('data', () => {
+  it('collects nodes at one depth across branches without changing their paths', () => {
+    const data: ParsedData = {
+      items: [
+        { children: [{ desc: 'Left', children: [{ desc: 'Grandchild' }] }] },
+        { children: [{ desc: 'Right' }] },
+        { label: 'Leaf' },
+      ],
+    };
+    const before = JSON.stringify(data);
+    const peers = getItemsAtDepth(data.items, 1);
+    expect(peers.map(({ indexes }) => indexes)).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+    for (const { datum, indexes } of peers) {
+      expect(datum).toBe(getDatumByIndexes(data, indexes));
+    }
+    expect(getItemsAtDepth(data.items, 0)).toHaveLength(3);
+    expect(getItemsAtDepth(data.items, 2)).toEqual([
+      { datum: { desc: 'Grandchild' }, indexes: [0, 0, 0] },
+    ]);
+    expect(getItemsAtDepth(data.items, 3)).toEqual([]);
+    expect(getItemsAtDepth([], 0)).toEqual([]);
+    expect(JSON.stringify(data)).toBe(before);
+  });
+
   describe('getDatumByIndexes', () => {
     const mockData: ParsedData = {
       items: [
