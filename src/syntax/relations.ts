@@ -3,8 +3,10 @@ import { mapWithSchema } from './mapper';
 import { RelationSchema } from './schema';
 import type { SyntaxError, SyntaxNode } from './types';
 
-const RELATION_TOKEN = /(?:[<>o.x-]{2,}|[<>=]{2,})/;
-const ARROW_TOKEN = /(?:[<>o.x-]{2,}|[<>=]{2,})/g;
+// `o` and `x` are arrow end markers (`--x`, `o--o`), not letters of a label or node id
+const RELATION_TOKEN =
+  /(?:\b[ox](?=-[.-]))?[<>-][<>.-]*[<>-](?:[ox](?![\w.-]))?|\.{2,}>|<\.{2,}|[<>=]{2,}/;
+const ARROW_TOKEN = new RegExp(RELATION_TOKEN.source, 'g');
 
 interface ParsedNode {
   id: string;
@@ -36,7 +38,7 @@ function normalizeLabel(text: string) {
 function stripEdgeLabelPrefix(text: string) {
   const trimmed = text
     .trim()
-    .replace(/^[-=.ox]+/, '')
+    .replace(/^(?:[ox](?=[-=.]))?[-=.]+/, '')
     .trim();
   return normalizeLabel(trimmed);
 }

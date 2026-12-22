@@ -287,6 +287,36 @@ data
     ]);
   });
 
+  it.each([
+    ['A - looks up -> B', { from: 'A', to: 'B', label: 'looks up' }],
+    ['A - box -> B', { from: 'A', to: 'B', label: 'box' }],
+    ['A -order-> B', { from: 'A', to: 'B', label: 'order' }],
+    ['A -undo-> B', { from: 'A', to: 'B', label: 'undo' }],
+    ['A - loading... -> B', { from: 'A', to: 'B', label: 'loading...' }],
+    [
+      'A <- loop -> B',
+      { from: 'A', to: 'B', label: 'loop', direction: 'both' },
+    ],
+    ['A -x-> B', { from: 'A', to: 'B', label: 'x' }],
+    ['A-->order', { from: 'A', to: 'order' }],
+  ])('does not read letters or dots as arrows in %s', (line, relation) => {
+    const result = parseSyntax(`data\n  relations\n    ${line}`);
+    expect(result.errors).toHaveLength(0);
+    expect(result.options.data?.relations).toEqual([relation]);
+    expect(result.options.data?.items).toEqual([
+      { id: relation.from, label: relation.from },
+      { id: relation.to, label: relation.to },
+    ]);
+  });
+
+  it.each([
+    ['A ..> B', { from: 'A', to: 'B' }],
+    ['A <.. B', { from: 'B', to: 'A' }],
+  ])('parses dotted arrows in %s', (line, relation) => {
+    const result = parseSyntax(`data\n  relations\n    ${line}`);
+    expect(result.options.data?.relations).toEqual([relation]);
+  });
+
   it('parses split bidirectional arrow <- label ->', () => {
     const input = `
 data
