@@ -57,7 +57,7 @@ function addError(
 
 function splitArrayValue(
   value: string,
-  split: 'space' | 'comma' | 'any' = 'any',
+  split: 'space' | 'comma' | 'any' | 'palette' = 'any',
 ) {
   let text = value.trim();
   if (text.startsWith('[') && text.endsWith(']')) {
@@ -65,7 +65,10 @@ function splitArrayValue(
   }
   if (!text) return [];
   let parts: string[];
-  if (split === 'comma') {
+  if (split === 'palette') {
+    // Commas and spaces inside a color function belong to the same entry.
+    parts = text.match(/(?:rgba?|hsla?|hsva?)\s*\([^)]*\)|[^,\s]+/gi) ?? [];
+  } else if (split === 'comma') {
     parts = text.split(',');
   } else if (split === 'space') {
     parts = text.split(/\s+/);
@@ -366,11 +369,12 @@ export function mapWithSchema(
       if (trimmed.startsWith('[') && !trimmed.endsWith(']')) {
         return undefined;
       }
-      const directColor = normalizeExplicitColor(trimmed);
-      if (directColor) {
-        return [directColor];
+      // tinycolor can match a single function within a longer palette.
+      if (!trimmed.includes('(')) {
+        const directColor = normalizeExplicitColor(trimmed);
+        if (directColor) return [directColor];
       }
-      const parts = splitArrayValue(scalar, 'any');
+      const parts = splitArrayValue(scalar, 'palette');
       if (shouldTreatPaletteStringAsArray(trimmed, parts)) {
         const values = parts
           .map((part, index) =>

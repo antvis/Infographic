@@ -441,6 +441,21 @@ theme
     ]);
   });
 
+  it.each([
+    {
+      palette: 'rgb(40, 108, 218) #16A38B rgb(230, 118, 42)',
+      colors: ['rgb(40, 108, 218)', '#16A38B', 'rgb(230, 118, 42)'],
+    },
+    {
+      palette: '[#fff, rgba(0, 0, 0, 0.5), hsl(120, 50%, 40%)]',
+      colors: ['#fff', 'rgba(0, 0, 0, 0.5)', 'hsl(120, 50%, 40%)'],
+    },
+  ])('keeps color functions intact in $palette', ({ palette, colors }) => {
+    const result = parseSyntax(`theme\n  palette ${palette}`);
+    expect(result.errors).toHaveLength(0);
+    expect(result.options.themeConfig?.palette).toEqual(colors);
+  });
+
   it('treats yaml-style palette lists as arrays even with one item', () => {
     const input = `
 theme
