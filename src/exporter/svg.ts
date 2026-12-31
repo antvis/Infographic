@@ -8,6 +8,7 @@ import {
   traverse,
 } from '../utils';
 import { embedFonts } from './font';
+import { createNativeText } from './native-text';
 import type { SVGExportOptions } from './types';
 
 const VIEWBOX_CHANGE_TOLERANCE = 0.5;
@@ -172,11 +173,11 @@ function getFOContentBoundsInSVG(
   const svgUnitsPerClientPxX = foRect.width > 0 ? foWidthSVG / foRect.width : 1;
 
   const contentHeightSVG =
-    contentHeight > 0
-      ? contentHeight * svgUnitsPerClientPxY
-      : foHeightSVG;
+    contentHeight > 0 ? contentHeight * svgUnitsPerClientPxY : foHeightSVG;
 
-  const computedStyle = window.getComputedStyle(fo.firstElementChild as Element);
+  const computedStyle = window.getComputedStyle(
+    fo.firstElementChild as Element,
+  );
   const alignItems = computedStyle.alignItems;
   const justifyContent = computedStyle.justifyContent;
   const contentWidthSVG = keepForeignObjectWidth
@@ -346,10 +347,22 @@ export async function exportToSVG(
     removeIds = false,
   } = options;
   const clonedSVG = svg.cloneNode(true) as SVGSVGElement;
+  const replacements = new Map<SVGForeignObjectElement, SVGTextElement>();
 
   if (typeof document !== 'undefined') {
     const adjustments = collectForeignObjectExportAdjustments(svg);
     applyForeignObjectExportAdjustments(clonedSVG, adjustments);
+    if (options.useNativeText) {
+      const copies =
+        clonedSVG.querySelectorAll<SVGForeignObjectElement>('foreignObject');
+      svg
+        .querySelectorAll<SVGForeignObjectElement>('foreignObject')
+        .forEach((fo, i) => {
+          const toLocal = createCoordConverter(svg, fo);
+          const label = toLocal && createNativeText(fo, toLocal);
+          if (label) replacements.set(copies[i], label);
+        });
+    }
     const fullViewBox = computeFullViewBox(svg, adjustments);
     if (fullViewBox) {
       clonedSVG.setAttribute('viewBox', fullViewBox);
@@ -366,6 +379,8 @@ export async function exportToSVG(
     await embedIcons(clonedSVG);
   }
   await embedFonts(clonedSVG, embedResources);
+  // Font discovery reads the original spans. Only replace them on the clone.
+  replacements.forEach((label, copy) => copy.replaceWith(label));
 
   if (removeBackground) {
     removeSVGBackground(clonedSVG);

@@ -96,12 +96,18 @@ Export the infographic as an image and receive a `data:` URL string. This method
 toDataURL(options?: ExportOptions): Promise<string>
 ```
 
-`options` (see [ExportOptions](/reference/infographic-types#export-options)) accepts `{type: 'svg'; embedResources?: boolean; removeIds?: boolean}` or `{type: 'png'; dpr?: number}`. Defaults to PNG when omitted.
+`options` (see [ExportOptions](/reference/infographic-types#export-options)) accepts `{type: 'svg'; embedResources?: boolean; removeIds?: boolean; useNativeText?: boolean}` or `{type: 'png'; dpr?: number}`. Defaults to PNG when omitted.
 
 **Example**:
 
 ```typescript
 const url = await infographic.toDataURL({type: 'svg', embedResources: true});
+```
+
+Use the following option for SVG viewers that omit HTML labels. Export after the chart has been laid out in the browser. Each line becomes a positioned SVG `tspan`. Custom HTML stays in its original form. A viewer without the same fonts may display different glyph widths.
+
+```typescript
+const svg = await infographic.toDataURL({type: 'svg', useNativeText: true});
 ```
 
 ### on / off {#on}

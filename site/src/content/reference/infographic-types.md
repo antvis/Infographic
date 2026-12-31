@@ -84,6 +84,7 @@ type ExportOptions = SVGExportOptions | PNGExportOptions;
 | removeBackground | `boolean` | 否     | 是否移除背景，默认 `false` |
 | embedResources | `boolean` | 否     | 是否内嵌远程资源，默认 `true`  |
 | removeIds      | `boolean` | 否     | 是否移除 id 依赖，默认 `false` |
+| useNativeText  | `boolean` | 否     | 用 SVG 原生文字导出普通标签并保留浏览器换行，默认 `false` |
 
 ### PNGExportOptions {#png-export-options}
 

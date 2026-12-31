@@ -15,6 +15,12 @@ export interface SVGExportOptions {
    * @default false
    */
   removeIds?: boolean;
+  /**
+   * 将普通文本标签导出为原生 SVG text/tspan 元素，便于在不支持
+   * foreignObject 的渲染器中显示。需要浏览器中的已布局图表。
+   * @default false
+   */
+  useNativeText?: boolean;
 }
 
 export interface PNGExportOptions {
