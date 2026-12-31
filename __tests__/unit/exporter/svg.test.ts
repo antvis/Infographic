@@ -201,6 +201,80 @@ describe('exporter/svg', () => {
     expect(embedFonts).toHaveBeenCalledWith(expect.any(SVGSVGElement), true);
   });
 
+  it('exports wrapped text in local coordinates only when requested', async () => {
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 200 100');
+    document.body.appendChild(svg);
+    const fo = document.createElementNS(svgNS, 'foreignObject');
+    fo.setAttribute('transform', 'translate(10 5)');
+    const span = document.createElement('span');
+    span.style.cssText = 'font-size:16px;font-weight:600;color:blue';
+    span.textContent = 'A&B你好';
+    fo.appendChild(span);
+    svg.appendChild(fo);
+    mockSvgCoordinateSpace(svg, { scaleX: 2, scaleY: 2 });
+    mockElementCoordinateSpace(svg, fo, {
+      scaleX: 2,
+      scaleY: 2,
+      translateX: 20,
+      translateY: 10,
+    });
+    const input = svg.outerHTML;
+    const range = document.createRange();
+    Object.defineProperty(range, 'getBoundingClientRect', {
+      value: () => {
+        const second = range.startOffset >= 3;
+        return {
+          left: second ? 40 : 24,
+          top: second ? 50 : 10,
+          width: second ? 40 : 72,
+          height: 32,
+        };
+      },
+    });
+    const spy = vi.spyOn(document, 'createRange').mockReturnValue(range);
+    try {
+      const original = await exportToSVG(svg);
+      expect(original.querySelector('foreignObject span')?.textContent).toBe(
+        'A&B你好',
+      );
+      expect(spy).not.toHaveBeenCalled();
+
+      const out = await exportToSVG(svg, { useNativeText: true });
+      expect(out.querySelector('foreignObject')).toBeNull();
+      const text = out.querySelector('text')!;
+      expect(text.getAttribute('transform')).toBe('translate(10 5)');
+      expect(text.getAttribute('font-weight')).toBe('600');
+      expect(text.getAttribute('fill')).toBe(
+        window.getComputedStyle(span).color,
+      );
+      expect(
+        Array.from(text.children, (line) => [
+          line.textContent,
+          line.getAttribute('x'),
+          line.getAttribute('y'),
+        ]),
+      ).toEqual([
+        ['A&B', '20', '8'],
+        ['你好', '20', '28'],
+      ]);
+      expect(svg.outerHTML).toBe(input);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('keeps custom HTML and labels without browser layout intact', async () => {
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.innerHTML =
+      '<foreignObject><span><b>rich</b></span></foreignObject>' +
+      '<foreignObject><span>detached</span></foreignObject>';
+    const out = await exportToSVG(svg, { useNativeText: true });
+    expect(out.querySelectorAll('foreignObject')).toHaveLength(2);
+    expect(out.querySelector('b')?.textContent).toBe('rich');
+  });
+
   it('returns an encoded svg data url', async () => {
     const svg = document.createElementNS(svgNS, 'svg');
     svg.setAttribute('viewBox', '0 0 1 1');
@@ -541,7 +615,10 @@ describe('exporter/svg', () => {
     svg.setAttribute('viewBox', '0 0 200 100');
     mockSvgCoordinateSpace(svg);
 
-    const skippedForeignObject = document.createElementNS(svgNS, 'foreignObject');
+    const skippedForeignObject = document.createElementNS(
+      svgNS,
+      'foreignObject',
+    );
     skippedForeignObject.setAttribute('x', '0');
     skippedForeignObject.setAttribute('y', '0');
     skippedForeignObject.setAttribute('width', '10');

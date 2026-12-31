@@ -84,6 +84,7 @@ type ExportOptions = SVGExportOptions | PNGExportOptions;
 | removeBackground | `boolean` | No       | Remove background, default `false` |
 | embedResources | `boolean` | No       | Inline remote resources (default `true`) |
 | removeIds      | `boolean` | No       | Remove id dependencies (default `false`) |
+| useNativeText  | `boolean` | No       | Export plain labels as SVG text and preserve browser line breaks (default `false`) |
 
 ### PNGExportOptions {#png-export-options}
 

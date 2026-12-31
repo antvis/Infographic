@@ -110,12 +110,18 @@ getTypes(): string
 toDataURL(options?: ExportOptions): Promise<string>
 ```
 
-`options`（见 [ExportOptions](/reference/infographic-types#export-options)）支持 `{type: 'svg'; embedResources?: boolean; removeIds?: boolean}` 或 `{type: 'png'; dpr?: number}`，不传时默认导出 PNG。
+`options`（见 [ExportOptions](/reference/infographic-types#export-options)）支持 `{type: 'svg'; embedResources?: boolean; removeIds?: boolean; useNativeText?: boolean}` 或 `{type: 'png'; dpr?: number}`，不传时默认导出 PNG。
 
 **示例：**
 
 ```typescript
 const url = await infographic.toDataURL({type: 'svg', embedResources: true});
+```
+
+如果目标应用无法显示 SVG 中的 HTML 标签，可以在浏览器完成图表排版后启用以下选项。每一行普通文本都会转换为单独定位的 SVG `tspan`。自定义 HTML 保留原样。目标应用缺少原字体时，字宽可能不同。
+
+```typescript
+const svg = await infographic.toDataURL({type: 'svg', useNativeText: true});
 ```
 
 ### on / off {#on}
