@@ -28,6 +28,7 @@ vi.mock('../../../src/utils/fetch.ts', async (importOriginal) => {
   };
 });
 
+const SKILLS_DIR = join(__dirname, '../../../skills');
 const EXAMPLES_DIR = join(__dirname, 'examples');
 const OUTPUT_DIR = join(__dirname, 'output');
 
@@ -50,6 +51,29 @@ const exampleFiles = [
 ];
 
 describe('SSR Examples', () => {
+  it.each([
+    'infographic-creator/SKILL.md',
+    'infographic-syntax-creator/references/prompt.md',
+  ])('renders the list metric from %s', async (file) => {
+    const prompt = readFileSync(join(SKILLS_DIR, file), 'utf-8');
+    const examples = prompt
+      .split('```infographic')
+      .slice(1)
+      .map((block) => block.split('```')[0].trim())
+      .filter(
+        (input) =>
+          input.startsWith('infographic list-row-horizontal-icon-arrow') &&
+          input.includes('12.5'),
+      );
+
+    expect(examples).toHaveLength(2);
+    for (const input of examples) {
+      const svg = await renderToString(input);
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      expect.soft(doc.documentElement.textContent).toContain('12.5%');
+    }
+  });
+
   for (const file of exampleFiles) {
     it(`should render ${file}`, async () => {
       const input = readFileSync(join(EXAMPLES_DIR, file), 'utf-8');
