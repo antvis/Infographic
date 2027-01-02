@@ -35,10 +35,9 @@ data
   title Title
   desc Description
   lists
-    - label Label
-      value 12.5
-      desc Explanation
-      icon document text
+    - label Conversion rate
+      desc 12.5%
+      icon chart line
 theme
   palette #3b82f6 #8b5cf6 #f97316
 ```
@@ -63,6 +62,7 @@ theme
 主数据字段选择规则：
 
 - `list-*` → `lists`
+  - 对于不显示 `value` 的模板（如 `list-row-horizontal-icon-arrow`），将需要展示的数值和单位一起写入 `label` 或 `desc`。
 - `sequence-*` → `sequences`，可选 `order asc|desc`
 - `sequence-interaction-*` → `sequences` + `relations`
   - `sequences` 表示泳道列表
@@ -400,10 +400,9 @@ data
   title 标题
   desc 描述
   lists
-    - label 条目
-      value 12.5
-      desc 说明
-      icon document text
+    - label 转化率
+      desc 12.5%
+      icon chart line
 theme
   palette #3b82f6 #8b5cf6 #f97316
 ```
